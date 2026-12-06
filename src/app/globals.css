@@ -2,28 +2,54 @@
 
 :root {
   --primary: #f5c542;
+  --primary-hover: #e6b52f;
+  --primary-foreground: #202b3c;
   --dark: #202b3c;
   --background: #fffcf4;
   --surface: #ffffff;
   --light-grey: #f3f4f6;
   --border: #d9dee5;
+  --muted-foreground: #566273;
   --success: #3c8c79;
   --warning: #e69a45;
   --error: #d96b66;
+  --destructive: #a63d38;
+  --destructive-hover: #8f3430;
+  --destructive-foreground: #ffffff;
+  --focus-ring: #202b3c;
+
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2rem;
+  --space-5: 2.5rem;
+  --space-6: 3rem;
 }
 
 @theme inline {
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
   --color-dark: var(--dark);
+  --color-foreground: var(--dark);
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-light-grey: var(--light-grey);
   --color-border: var(--border);
+  --color-muted-foreground: var(--muted-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-error: var(--error);
+  --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-focus-ring: var(--focus-ring);
   --font-sans: var(--font-inter);
   --font-heading: var(--font-plus-jakarta-sans);
+  --text-display: clamp(2.5rem, 5vw, 4rem);
+  --text-display--line-height: 1.1;
+  --text-page-heading: clamp(1.875rem, 3vw, 2.5rem);
+  --text-page-heading--line-height: 1.2;
 }
 
 * {
@@ -52,7 +78,7 @@ h6 {
 }
 
 :focus-visible {
-  outline: 3px solid var(--primary);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
 
@@ -61,6 +87,8 @@ h6 {
   *::before,
   *::after {
     scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
