@@ -9,6 +9,7 @@ website, scheduling, invoicing, or other product features are implemented here.
 - Node.js 22 LTS or newer
 - npm 10 or newer
 - A Firebase project for configured development
+- Firebase Spark plan is sufficient for Authentication and Cloud Firestore
 
 ## Installation
 
@@ -31,13 +32,13 @@ Required browser variables:
 - `NEXT_PUBLIC_FIREBASE_API_KEY`
 - `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
 - `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
-- `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`
 - `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
 - `NEXT_PUBLIC_FIREBASE_APP_ID`
 
 Optional browser variable:
 
 - `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID`
+- `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` (only when Storage is enabled)
 
 Server-only Admin SDK configuration uses one of these approaches:
 
@@ -49,15 +50,23 @@ Do not commit `.env.local`, credentials JSON, private keys, or tokens.
 
 ## Firebase setup
 
-The central client module is in `src/lib/firebase/client.ts`. It initializes
-Authentication, Cloud Firestore, and Firebase Storage through the public
-configuration in `src/lib/firebase/config.ts`.
+The central client module is in `src/lib/firebase/client.ts`. Authentication
+and Cloud Firestore initialize independently of Firebase Storage. Storage is
+initialized only when `getFirebaseStorage()` is explicitly requested and the
+optional `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` is configured.
+
+Firebase Storage is not enabled for this Spark-plan project. Firebase Storage
+requires upgrading the Firebase project to the Blaze plan; do not enable or
+request it unless that billing-plan decision is changed. Requesting Storage
+without a configured bucket throws a clear configuration error. No alternative
+storage provider is used.
 
 The Admin SDK module is in `src/lib/firebase/admin.ts`. It is server-only and
 must never be imported by client components.
 
-If Firebase configuration is missing, the client and server modules fail with
-actionable messages instead of pretending that Firebase is connected.
+If required Firebase configuration is missing, the client and server modules
+fail with actionable messages instead of pretending that Firebase is
+connected. The Storage bucket is not required for Authentication or Firestore.
 
 Firebase Authentication uses one global Firebase project. This foundation does
 not implement tenant selection, session cookies, business-level authorization,

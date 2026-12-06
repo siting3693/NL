@@ -10,10 +10,9 @@ export interface FirebaseClientServices {
   app: FirebaseApp;
   auth: Auth;
   firestore: Firestore;
-  storage: FirebaseStorage;
 }
 
-let services: FirebaseClientServices | null = null;
+let services: FirebaseClientServices | undefined;
 
 export function getFirebaseClient(): FirebaseClientServices {
   if (services) {
@@ -26,8 +25,20 @@ export function getFirebaseClient(): FirebaseClientServices {
     app,
     auth: getAuth(app),
     firestore: getFirestore(app),
-    storage: getStorage(app),
   };
 
   return services;
+}
+
+export function getFirebaseStorage(): FirebaseStorage {
+  const { app } = getFirebaseClient();
+  const storageBucket = app.options.storageBucket;
+
+  if (!storageBucket) {
+    throw new Error(
+      "Firebase Storage is not configured. Set NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET and enable Firebase Storage on the Firebase Blaze plan before requesting Storage.",
+    );
+  }
+
+  return getStorage(app);
 }
