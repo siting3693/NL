@@ -34,3 +34,19 @@ export function verifyCsrfToken(token: string, secret: string): boolean {
   return supplied.length === expected.length &&
     timingSafeEqual(supplied, expected);
 }
+
+export function isValidCsrfRequest(
+  cookieToken: string | null | undefined,
+  headerToken: string | null | undefined,
+  secret: string | undefined,
+): boolean {
+  if (!cookieToken || !headerToken || cookieToken !== headerToken) {
+    return false;
+  }
+
+  try {
+    return verifyCsrfToken(headerToken, requireCsrfSecret(secret));
+  } catch {
+    return false;
+  }
+}

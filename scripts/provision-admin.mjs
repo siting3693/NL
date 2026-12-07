@@ -1,5 +1,6 @@
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import { withPlatformAdminClaim } from "./admin-claims.mjs";
 
 function readArgs() {
   const uid = process.argv[2]?.trim();
@@ -36,15 +37,10 @@ try {
   const uid = readArgs();
   const auth = getAuth(getAdminApp());
   const user = await auth.getUser(uid);
-  const existingClaims =
-    user.customClaims && typeof user.customClaims === "object"
-      ? user.customClaims
-      : {};
-
-  await auth.setCustomUserClaims(uid, {
-    ...existingClaims,
-    platformAdmin: true,
-  });
+  await auth.setCustomUserClaims(
+    uid,
+    withPlatformAdminClaim(user.customClaims),
+  );
 
   console.log(`Platform administrator claim assigned to verified UID ${uid}.`);
   console.log(

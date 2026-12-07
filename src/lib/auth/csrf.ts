@@ -3,6 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import {
   createCsrfToken as signCsrfToken,
+  isValidCsrfRequest,
   requireCsrfSecret,
   verifyCsrfToken as verifySignedCsrfToken,
 } from "./csrf-token";
@@ -41,10 +42,5 @@ export async function validateCsrf(request: Request): Promise<boolean> {
   const cookieStore = await cookies();
   const cookieToken = cookieStore.get(CSRF_COOKIE_NAME)?.value;
   const headerToken = request.headers.get(CSRF_HEADER_NAME);
-
-  if (!cookieToken || !headerToken || cookieToken !== headerToken) {
-    return false;
-  }
-
-  return verifyCsrfToken(headerToken);
+  return isValidCsrfRequest(cookieToken, headerToken, process.env.CSRF_SECRET);
 }

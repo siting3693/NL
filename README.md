@@ -91,6 +91,9 @@ platform administrator claim.
   have path `/`, and expire after 14 days.
 - Session cookies are verified with revocation checks.
 - Session creation requires a signed, HMAC-backed double-submit CSRF token.
+- Set server-only `CSRF_SECRET` to at least 32 bytes of cryptographically
+  random data; authentication endpoints return unavailable if it is missing or
+  too short.
 - The CSRF cookie is named `nlbf_csrf`; the browser sends the matching token
   through `x-csrf-token`. CSRF validation is independent of `SameSite`.
 - Logout uses the same CSRF validation and only clears the application session.
@@ -136,9 +139,15 @@ npm run build
 npm run start
 npm run test
 ```
-Authentication tests in `tests/` use local mocked values and do not claim real
-Google Sign-In or Firebase connectivity. Full sign-in verification requires
-valid Firebase Console configuration and real-browser testing.
+
+The authentication tests use local unit tests and dependency-injected route
+handlers. They do not contact Firebase or prove live Google Sign-In behavior.
+No Firebase Emulator Suite is configured; Firestore Rules and emulator-backed
+session behavior still require emulator setup and integration tests. Real
+Firebase integration requires project credentials and must be run separately.
+
+On Windows PowerShell systems that block `npm.ps1`, use `npm.cmd run test`
+(or `npm.cmd test`); both invoke the same `test` script.
 
 ## Project structure
 

@@ -1,15 +1,8 @@
-import { NextResponse } from "next/server";
 import { validateCsrf } from "@/lib/auth/csrf";
 import { clearSessionCookie } from "@/lib/auth/server";
+import { createLogoutHandler } from "@/lib/auth/route-handlers";
 
-export async function POST(request: Request) {
-  if (!(await validateCsrf(request))) {
-    return NextResponse.json(
-      { error: "Invalid CSRF token." },
-      { status: 403 },
-    );
-  }
-
-  await clearSessionCookie();
-  return NextResponse.json({ authenticated: false });
-}
+export const POST = createLogoutHandler({
+  validateCsrf,
+  clearSessionCookie,
+});

@@ -1,30 +1,4 @@
-import { NextResponse } from "next/server";
-import {
-  AuthenticationError,
-  requirePlatformAdmin,
-} from "@/lib/auth/server";
+import { requirePlatformAdmin } from "@/lib/auth/server";
+import { createAdminStatusHandler } from "@/lib/auth/route-handlers";
 
-export async function GET() {
-  try {
-    await requirePlatformAdmin();
-    return NextResponse.json({ authorized: true });
-  } catch (error) {
-    if (error instanceof AuthenticationError) {
-      if (error.code === "missing_session") {
-        return NextResponse.json(
-          { authorized: false, error: "Authentication required." },
-          { status: 401 },
-        );
-      }
-      return NextResponse.json(
-        { authorized: false, error: "Administrator access required." },
-        { status: 403 },
-      );
-    }
-
-    return NextResponse.json(
-      { authorized: false, error: "Authentication unavailable." },
-      { status: 503 },
-    );
-  }
-}
+export const GET = createAdminStatusHandler({ requirePlatformAdmin });
