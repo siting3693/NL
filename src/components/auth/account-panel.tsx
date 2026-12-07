@@ -3,6 +3,7 @@
 import { signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { Alert, Badge, Button, Card, Container, LoadingIndicator } from "@/components/ui";
 import { getFirebaseClient } from "@/lib/firebase/client";
@@ -91,6 +92,13 @@ export function AccountPanel({ user }: { user: AuthenticatedUser }) {
               </dd>
             </div>
           </dl>
+
+          <Link
+            href="/account/businesses"
+            className="mt-5 inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-light-grey"
+          >
+            Manage businesses
+          </Link>
 
           {loading ? <LoadingIndicator label="Signing out" className="mt-5" /> : null}
         </Card>
