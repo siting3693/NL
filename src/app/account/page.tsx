@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { Card, Container, LoadingIndicator } from "@/components/ui";
@@ -28,6 +29,8 @@ export default function AccountPage() {
 }
 
 async function AuthenticatedAccount() {
+  await connection();
+
   const user = await getAuthenticatedUser();
   if (!user) redirect("/sign-in?expired=1");
 
