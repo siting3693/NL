@@ -10,6 +10,7 @@ Google-only authentication foundation.
 - npm 10 or newer
 - A Firebase project for configured development
 - Firebase Spark plan is sufficient for Authentication and Cloud Firestore
+- JDK 21 or newer is required only for Firestore Emulator tests
 
 ## Installation
 
@@ -68,6 +69,13 @@ If required Firebase configuration is missing, the client and server modules
 fail with actionable messages instead of pretending that Firebase is
 connected. The Storage bucket is not required for Authentication or Firestore.
 
+Deploy Firestore rules and the business listing index to the selected Firebase
+project before using the business workflow:
+
+```powers
+npx firebase deploy --only firestore:rules,firestore:indexes --project <firebase-project-id>
+```
+
 ## Authentication setup
 
 Enable the Google provider in **Firebase Console > Authentication > Sign-in
@@ -107,6 +115,28 @@ profile timestamps and identity fields are written server-side through the
 Admin SDK. The Admin SDK bypasses rules, so application code performs the
 trusted identity checks.
 
+## Business registration
+
+Authenticated owners can register multiple businesses at
+`/account/businesses`. Each business has one owner derived from the verified
+server session, and all business reads and writes go through server-side
+handlers. Request data cannot set the owner, administrator role, or business
+status.
+
+Business records are stored in `businesses/{businessId}`. A separate
+`businessSlugs/{slug}` document reserves each normalized URL in the same
+Firestore transaction as business creation. Slugs are immutable and remain
+reserved permanently, including after soft deletion. Deletion marks a record
+inactive; it does not restore or physically remove data. Repeated creation
+requests use owner-scoped idempotency keys, with the key, business record, and
+slug reservation written transactionally.
+
+The business profile includes its name, description, category, contact email
+and phone, address, and IANA timezone. Firestore client access remains
+default-deny for business and slug documents; server handlers check ownership
+for every operation. This feature uses Cloud Firestore and does not require
+Firebase Storage or Blaze billing.
+
 ## Administrator provisioning
 
 Administrators are assigned manually. Set trusted server credentials and run:
@@ -140,11 +170,18 @@ npm run start
 npm run test
 ```
 
-The authentication tests use local unit tests and dependency-injected route
-handlers. They do not contact Firebase or prove live Google Sign-In behavior.
-No Firebase Emulator Suite is configured; Firestore Rules and emulator-backed
-session behavior still require emulator setup and integration tests. Real
-Firebase integration requires project credentials and must be run separately.
+Authentication and business route tests use local unit tests and
+dependency-injected handlers. They do not contact Firebase or prove live
+Google Sign-In behavior. Firestore transaction and client-rules tests use the
+local Firebase Emulator Suite and run separately:
+
+```powers
+npm run test:emulator
+```
+
+The emulator uses the demo project ID `demo-nl-bizflow` and does not require
+Firebase credentials or connect to a real project. Real Firebase integration
+requires project credentials and must be run separately.
 
 On Windows PowerShell systems that block `npm.ps1`, use `npm.cmd run test`
 (or `npm.cmd test`); both invoke the same `test` script.
@@ -156,10 +193,13 @@ On Windows PowerShell systems that block `npm.ps1`, use `npm.cmd run test`
 - `src/config`: application-level configuration
 - `src/lib/firebase`: isolated Firebase client and server modules
 - `src/lib/auth`: session, CSRF, authorization, and client auth helpers
+- `src/lib/business`: business validation and transactional server operations
 - `src/app/sign-in`: Google Sign-In experience
-- `src/app/account`: protected authenticated-user foundation
+- `src/app/account`: protected account and business management routes
+- `src/app/api/businesses`: authenticated business API
 - `scripts/provision-admin.mjs`: trusted local administrator provisioning
-- `firestore.rules`: default-deny profile access rules
+- `firestore.rules`: default-deny client access rules
+- `firestore.indexes.json`: business listing index
 - `src/lib/utils`: shared utilities
 - `src/types`: shared TypeScript types
 
@@ -168,6 +208,7 @@ On Windows PowerShell systems that block `npm.ps1`, use `npm.cmd run test`
 - Firebase credentials are intentionally not included.
 - Firebase Console Google-provider and authorised-domain setup remains manual.
 - Real Google Sign-In and session cookies require a configured Firebase project.
-- Business registration, memberships, owner authorization, and dashboards are
-  intentionally out of scope.
+- Soft-deleted businesses and their slugs are retained permanently in this
+  phase. Restoration and permanent deletion are not available.
+- Each business has one owner; staff and team memberships are not supported.
 - Storage is not enabled and is not required for Authentication or Firestore.
