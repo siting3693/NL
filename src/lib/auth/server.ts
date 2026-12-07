@@ -3,6 +3,7 @@ import "server-only";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { cookies } from "next/headers";
+import { isAllowedFirebaseIdentity } from "./authorization";
 import { getFirebaseAdminApp } from "@/lib/firebase/admin";
 import type { AuthenticatedUser } from "./types";
 
@@ -27,6 +28,14 @@ export async function createSessionCookie(
 ): Promise<{ sessionCookie: string; user: AuthenticatedUser }> {
   const auth = getAuth(getFirebaseAdminApp());
   const decoded = await auth.verifyIdToken(idToken, true);
+  if (
+    !isAllowedFirebaseIdentity(
+      decoded.firebase?.sign_in_provider,
+      decoded.email_verified,
+    )
+  ) {
+    throw new AuthenticationError("invalid_session");
+  }
 
   const authTime = (decoded.auth_time ?? 0) * 1000;
   if (!authTime) {

@@ -1,45 +1,26 @@
 import "server-only";
 
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import {
+  createCsrfToken as signCsrfToken,
+  requireCsrfSecret,
+  verifyCsrfToken as verifySignedCsrfToken,
+} from "./csrf-token";
 
 export const CSRF_COOKIE_NAME = "nlbf_csrf";
 export const CSRF_HEADER_NAME = "x-csrf-token";
-const CSRF_TOKEN_BYTES = 32;
 
 function getCsrfSecret(): string {
-  const secret = process.env.CSRF_SECRET;
-  if (!secret) {
-    throw new Error("CSRF_SECRET is not configured.");
-  }
-  return secret;
+  return requireCsrfSecret(process.env.CSRF_SECRET);
 }
 
 export function createCsrfToken(): string {
-  const nonce = randomBytes(CSRF_TOKEN_BYTES).toString("base64url");
-  const signature = createHmac("sha256", getCsrfSecret())
-    .update(nonce)
-    .digest("base64url");
-  return `${nonce}.${signature}`;
+  return signCsrfToken(getCsrfSecret());
 }
 
 export function verifyCsrfToken(token: string): boolean {
-  if (!token || token.length > 256) return false;
-
-  const separator = token.lastIndexOf(".");
-  if (separator <= 0) return false;
-
-  const nonce = token.slice(0, separator);
-  const suppliedSignature = token.slice(separator + 1);
-  const signature = createHmac("sha256", getCsrfSecret())
-    .update(nonce)
-    .digest("base64url");
-
   try {
-    const supplied = Buffer.from(suppliedSignature);
-    const expected = Buffer.from(signature);
-    return supplied.length === expected.length &&
-      timingSafeEqual(supplied, expected);
+    return verifySignedCsrfToken(token, getCsrfSecret());
   } catch {
     return false;
   }
