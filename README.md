@@ -1,8 +1,8 @@
 # NL BizFlow
 
-NL BizFlow is a service business management platform. This repository is at
-Phase 1: project foundation and environment setup. No authentication, business,
-website, scheduling, invoicing, or other product features are implemented here.
+NL BizFlow is a service business management platform. This repository includes
+the project foundation, design system, marketing landing page, and Phase 4
+Google-only authentication foundation.
 
 ## Prerequisites
 
@@ -68,9 +68,56 @@ If required Firebase configuration is missing, the client and server modules
 fail with actionable messages instead of pretending that Firebase is
 connected. The Storage bucket is not required for Authentication or Firestore.
 
-Firebase Authentication uses one global Firebase project. This foundation does
-not implement tenant selection, session cookies, business-level authorization,
-or platform administrator roles.
+## Authentication setup
+
+Enable the Google provider in **Firebase Console > Authentication > Sign-in
+method**. Add `localhost` and the deployed origin to the authorised domains.
+This application uses one global Firebase Authentication project and does not
+configure email/password authentication or Firebase Auth tenants.
+
+Authentication begins in `/sign-in`. The browser obtains a Firebase ID token,
+requests a CSRF token, and sends the ID token to `/api/auth/session`. The
+server verifies the ID token, creates a 14-day Firebase session cookie named
+`nlbf_session`, verifies the resulting session cookie, and persists a minimal
+`users/{uid}` profile through the Firebase Admin SDK.
+
+The marketing page remains public. `/account` is a server-guarded foundation
+page. `/api/admin/status` demonstrates 401 versus 403 handling for the
+platform administrator claim.
+
+### Session and CSRF security
+
+- Session cookies are `HttpOnly`, use `SameSite=Lax`, use `Secure` in production,
+  have path `/`, and expire after 14 days.
+- Session cookies are verified with revocation checks.
+- Session creation requires a signed, HMAC-backed double-submit CSRF token.
+- The CSRF cookie is named `nlbf_csrf`; the browser sends the matching token
+  through `x-csrf-token`. CSRF validation is independent of `SameSite`.
+- Logout uses the same CSRF validation and only clears the application session.
+  It does not globally revoke unrelated Firebase refresh tokens.
+
+### Firestore profile security
+
+The `firestore.rules` file permits a signed-in user to read only their own
+`users/{uid}` document. Profile writes are denied to browser clients because
+profile timestamps and identity fields are written server-side through the
+Admin SDK. The Admin SDK bypasses rules, so application code performs the
+trusted identity checks.
+
+## Administrator provisioning
+
+Administrators are assigned manually. Set trusted server credentials and run:
+
+```powers
+npm run admin:provision -- <firebase-uid>
+```
+
+The script verifies the UID exists, reads existing custom claims, and changes
+only `platformAdmin: true`. It never exposes credentials and has no browser
+entry point. Do not commit a service-account JSON file or private key.
+
+After a claim is changed, the user must obtain a refreshed ID token and create
+a new session, normally by signing out and signing in again.
 
 ## Development
 
@@ -87,10 +134,11 @@ npm run typecheck
 npm run lint
 npm run build
 npm run start
+npm run test
 ```
-
-There is no test framework configured because no existing test setup was present
-and no test framework is required for the foundation-only behavior.
+Authentication tests in `tests/` use local mocked values and do not claim real
+Google Sign-In or Firebase connectivity. Full sign-in verification requires
+valid Firebase Console configuration and real-browser testing.
 
 ## Project structure
 
@@ -98,15 +146,19 @@ and no test framework is required for the foundation-only behavior.
 - `src/components`: reusable components
 - `src/config`: application-level configuration
 - `src/lib/firebase`: isolated Firebase client and server modules
+- `src/lib/auth`: session, CSRF, authorization, and client auth helpers
+- `src/app/sign-in`: Google Sign-In experience
+- `src/app/account`: protected authenticated-user foundation
+- `scripts/provision-admin.mjs`: trusted local administrator provisioning
+- `firestore.rules`: default-deny profile access rules
 - `src/lib/utils`: shared utilities
 - `src/types`: shared TypeScript types
-- `src/styles`: future global design-layer additions
 
 ## Known limitations
 
 - Firebase credentials are intentionally not included.
-- Client and Admin SDK modules are prepared but no credentials-dependent
-  operations are executed during Phase 1.
-- Firestore and Storage security rules are not included as they require a real
-  Firebase project and later product authorization design.
-- Phase 1 has no authentication or business workflow.
+- Firebase Console Google-provider and authorised-domain setup remains manual.
+- Real Google Sign-In and session cookies require a configured Firebase project.
+- Business registration, memberships, owner authorization, and dashboards are
+  intentionally out of scope.
+- Storage is not enabled and is not required for Authentication or Firestore.

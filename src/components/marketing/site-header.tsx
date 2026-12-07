@@ -2,7 +2,11 @@
 
 import { ArrowRight, Menu, X } from "lucide-react";
 import { useRef, useState } from "react";
-import { ActionNoticeButton } from "./action-notice-provider";
+import Link from "next/link";
+import { signOut } from "firebase/auth";
+import { useRouter } from "next/navigation";
+import { getFirebaseClient } from "@/lib/firebase/client";
+import { useAuth } from "@/lib/auth/use-auth";
 
 const navigation = [
   { href: "#home", label: "Home" },
@@ -14,9 +18,21 @@ const navigation = [
 export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const router = useRouter();
+  const { loading, authenticated, user, logout } = useAuth();
 
   function closeMenu() {
     setMenuOpen(false);
+  }
+
+  async function handleLogout() {
+    closeMenu();
+    const loggedOut = await logout();
+    if (loggedOut) {
+      await signOut(getFirebaseClient().auth);
+      router.replace("/");
+      router.refresh();
+    }
   }
 
   return (
@@ -64,21 +80,39 @@ export function SiteHeader() {
           </nav>
 
           <div className="hidden items-center gap-2 md:flex">
-            <ActionNoticeButton
-              notice="sign-in"
-              variant="ghost"
-              size="sm"
-              className="px-3"
-            >
-              Sign in
-            </ActionNoticeButton>
-            <ActionNoticeButton
-              notice="get-started"
-              size="sm"
-              endIcon={<ArrowRight aria-hidden="true" className="size-4" />}
-            >
-              Get started
-            </ActionNoticeButton>
+            {loading ? null : authenticated ? (
+              <>
+                <Link
+                  href="/account"
+                  className="inline-flex min-h-9 items-center rounded-xl px-3 text-sm font-semibold text-foreground hover:bg-light-grey"
+                >
+                  {user?.displayName?.split(" ")[0] ?? "Account"}
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  className="inline-flex min-h-9 items-center rounded-xl border border-border px-3 text-sm font-semibold text-foreground hover:bg-light-grey"
+                >
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/sign-in"
+                  className="inline-flex min-h-9 items-center rounded-xl px-3 text-sm font-semibold text-foreground hover:bg-light-grey"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href="/sign-in"
+                  className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-primary bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                >
+                  Get started
+                  <ArrowRight aria-hidden="true" className="size-4" />
+                </Link>
+              </>
+            )}
           </div>
 
           <button
@@ -117,22 +151,42 @@ export function SiteHeader() {
             ))}
           </div>
           <div className="grid grid-cols-2 gap-2 border-t border-border pt-3">
-            <ActionNoticeButton
-              notice="sign-in"
-              variant="outline"
-              className="w-full"
-              onClick={closeMenu}
-            >
-              Sign in
-            </ActionNoticeButton>
-            <ActionNoticeButton
-              notice="get-started"
-              className="w-full"
-              endIcon={<ArrowRight aria-hidden="true" className="size-4" />}
-              onClick={closeMenu}
-            >
-              Get started
-            </ActionNoticeButton>
+            {loading ? null : authenticated ? (
+              <>
+                <Link
+                  href="/account"
+                  onClick={closeMenu}
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border text-sm font-semibold"
+                >
+                  Account
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border text-sm font-semibold"
+                >
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/sign-in"
+                  onClick={closeMenu}
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border text-sm font-semibold"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href="/sign-in"
+                  onClick={closeMenu}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary bg-primary text-sm font-semibold text-primary-foreground"
+                >
+                  Get started
+                  <ArrowRight aria-hidden="true" className="size-4" />
+                </Link>
+              </>
+            )}
           </div>
         </nav>
       </div>
