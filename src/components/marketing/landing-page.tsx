@@ -12,6 +12,7 @@ import {
   Star,
   Wrench,
 } from "lucide-react";
+import Link from "next/link";
 import {
   Badge,
   BodyText,
@@ -23,7 +24,6 @@ import {
   SectionHeading,
   Subheading,
 } from "@/components/ui";
-import { ActionNoticeButton } from "./action-notice-provider";
 import {
   CustomerRequestPreview,
   OwnerWorkspacePreview,
@@ -182,13 +182,13 @@ function HeroSection() {
             website and organise their services, customer requests and appointments in one place.
           </BodyText>
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <ActionNoticeButton
-              notice="get-started"
-              size="lg"
-              endIcon={<ArrowRight aria-hidden="true" className="size-4" />}
+            <Link
+              href="/sign-in"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-primary bg-primary px-5 text-base font-semibold text-primary-foreground"
             >
               Get started
-            </ActionNoticeButton>
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
             <a
               href="#features"
               className="inline-flex min-h-12 items-center gap-2 rounded-xl px-3 font-semibold text-dark underline-offset-4 transition-colors hover:text-muted-foreground hover:underline"
@@ -395,14 +395,13 @@ function FinalCallToAction() {
               NL BizFlow is being built to help you create a business website and organise service
               operations. Account registration is coming in a later phase.
             </BodyText>
-            <ActionNoticeButton
-              notice="get-started"
-              size="lg"
-              className="mt-6"
-              endIcon={<ArrowRight aria-hidden="true" className="size-4" />}
+            <Link
+              href="/sign-in"
+              className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-xl border border-primary bg-primary px-5 text-base font-semibold text-primary-foreground"
             >
               Get started
-            </ActionNoticeButton>
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
           </div>
         </div>
       </Container>
