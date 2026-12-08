@@ -32,11 +32,11 @@ Controlled theme presets are:
 
 | Preset ID | Direction |
 |---|---|
-| `warm-professional-v1` | Warm white surfaces, navy text, and golden accents; default. |
-| `navy-gold-v1` | Navy-led surfaces, light text, and restrained golden accents. |
-| `warm-neutral-v1` | White and light-grey surfaces, navy text, and restrained accents from the approved palette. |
+| `warm-professional-v1` | Warm white surfaces, deep navy text, and restrained golden-yellow accents; default. |
+| `navy-gold-v1` | White or warm-white surfaces, deep navy text, and restrained golden-yellow accents. |
+| `warm-neutral-v1` | White, warm-white, and light-grey surfaces, deep navy text, and restrained accents from the approved palette. |
 
-No arbitrary colors or CSS are accepted. Templates and presets must follow the approved Modern Warm Professional design system.
+The MVP is light-theme only. No dark mode or dark-surface theme is included. No arbitrary colors or CSS are accepted. All templates and presets must follow the approved NL BizFlow Modern Warm Professional design system.
 
 The shared website configuration contains:
 
@@ -46,9 +46,17 @@ The shared website configuration contains:
 - One allowlisted theme preset ID.
 - `about` and `contact` section booleans.
 
-Existing business-profile validation limits remain unchanged: business name 2–120 characters, description 0–1,000, category 2–80, email at most 320, phone at most 32, and address at most 500. The website schema validates the snapshot fields as strictly as the existing profile schema; phone may be null.
+The existing Phase 5 types define `BusinessProfile` as `Omit<CreateBusinessInput, "slug">`. In `src/lib/business/validation.ts`, all three contact properties are required keys:
 
-For a business with no publication, initialize temporary editor state from its current profile: headline from business name, introduction from description, Local Service template, `warm-professional-v1` theme, `about` off, and `contact` on. Email, phone, and address visibility all start off. An empty introduction is valid. A contact section with no visible, non-empty contact values is omitted from rendered output.
+- `contactEmail` is a required, non-null string; it is trimmed, must be a valid email, and is limited to 320 characters.
+- `contactPhone` is a required input property. The existing profile schema accepts a string of at most 32 characters, trims it, and transforms an empty string to `null`. The resulting profile value is `string | null`; the property is not optional.
+- `address` is a required, non-null string; it is trimmed, must contain at least one character, and is limited to 500 characters.
+
+The published snapshot preserves these profile output semantics: `contactEmail: string`, `contactPhone: string | null`, and `address: string`, with none of the properties optional. The publish schema must reject missing email/address/phone properties, reject null email/address, and allow a null phone. Contact visibility affects public serialization only; it does not change or remove these stored profile values.
+
+Other existing profile limits remain unchanged: business name 2–120 characters, description 0–1,000, and category 2–80. The website snapshot does not add or alter Phase 5 business-profile requirements.
+
+For a business with no publication, initialize temporary editor state from its current profile: headline from business name, introduction from description, Local Service template, `warm-professional-v1` theme, `about: false`, and `contact: true`. Email, phone, and address visibility all start off. An empty introduction is valid. The contact section renders only when `sections.contact` is true and at least one independently enabled contact field contains a non-empty value; otherwise the entire section is omitted.
 
 The profile description may be shown in the About section when enabled. The introduction remains separate website copy. No arbitrary section builder or user-defined markup is included.
 
@@ -170,10 +178,11 @@ Use the existing `node:test` and `tsx` unit-test setup, dependency-injected rout
 |---|---|
 | Ownership | Unauthenticated requests are rejected; a different owner's business cannot be read or published; deleted businesses cannot publish. UID always comes from the verified server session. |
 | Validation and CSRF | Invalid or unknown fields, unregistered template/theme IDs, out-of-range content, and invalid/missing CSRF are rejected without writes. Client-supplied identity and publication metadata are ignored/rejected. |
+| Contact profile types | Publish validation requires email, phone, and address properties; email/address are non-null strings, phone may be null, and no contact property is optional. Empty phone input normalizes to null. |
 | First and subsequent publication | Emulator test verifies version 0 → 1, then 1 → 2, and that server timestamps/version are stored. |
 | Concurrency | Two concurrent requests with the same expected version produce exactly one successful write and one conflict. |
 | Failure preservation | Invalid configuration, stale version, and transaction failure leave the prior snapshot byte-for-byte unchanged. |
-| Privacy | Independently test email, phone, and address hidden/visible behavior. Hidden values are absent from public DTO, rendered HTML, metadata, and structured data; visible values appear only when enabled. |
+| Privacy | Independently test email, phone, and address hidden/visible behavior. All flags default off. The contact section renders only when enabled and at least one enabled field is non-empty. Hidden values are absent from public DTO, rendered HTML, metadata, and structured data; visible values appear only when enabled. |
 | Preview | Preview reflects temporary edits, template selection, and visibility toggles without any network write or public preview endpoint. |
 | Refresh and discard | Browser acceptance test edits without publishing, refreshes or leaves/reopens, and verifies the editor loads the latest publication or initial profile rather than restoring edits. |
 | Profile synchronization | Test that “Use current business details” updates only temporary profile values, preserves all visibility flags and website-specific choices, and causes no server write or publication. |
