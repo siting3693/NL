@@ -18,6 +18,7 @@ import {
   publishWebsite,
   WebsiteError,
 } from "../src/lib/website/service-core";
+import { createWebsiteHandlers } from "../src/lib/website/route-handlers";
 import type { WebsiteConfiguration } from "../src/lib/website/types";
 import type { PublishWebsiteInput } from "../src/lib/website/validation";
 
@@ -176,6 +177,64 @@ test("publication creates version one and increments on the next publish", async
       await adminDb.collection("businesses").doc(business.id).get()
     ).get("website.published.version"),
     2,
+  );
+});
+
+test("owner read parses a published snapshot and serializes its timestamp", async () => {
+  const owner = authenticatedUser(`owner-${randomUUID()}`);
+  const slug = newSlug("website-read-published");
+  const business = await createBusiness(
+    adminDb,
+    owner,
+    businessInput(slug),
+    randomUUID(),
+  );
+  const configuration = websiteConfiguration(slug);
+  const published = await publishWebsite(
+    adminDb,
+    owner.uid,
+    business.id,
+    publishInput(configuration, 0),
+  );
+
+  const stored = (
+    await adminDb.collection("businesses").doc(business.id).get()
+  ).get("website.published");
+  assert.ok(stored.publishedAt instanceof Timestamp);
+
+  const website = await getWebsiteForOwner(adminDb, owner.uid, business.id);
+  assert.equal(website.publishedWebsite?.version, 1);
+  assert.equal(website.publishedWebsite?.templateId, configuration.templateId);
+  assert.deepEqual(
+    website.publishedWebsite?.publicProfile,
+    configuration.publicProfile,
+  );
+  assert.deepEqual(website.publishedWebsite?.content, configuration.content);
+  assert.equal(website.publishedWebsite?.publishedAt, published.publishedAt);
+
+  const handlers = createWebsiteHandlers({
+    requireUser: async () => owner,
+    validateCsrf: async () => true,
+    service: {
+      get: (user, businessId) =>
+        getWebsiteForOwner(adminDb, user.uid, businessId),
+      publish: async () => {
+        throw new Error("publish handler is not used by this test");
+      },
+    },
+  });
+  const response = await handlers.GET(
+    new Request(`https://example.test/api/businesses/${business.id}/website`),
+    { params: Promise.resolve({ businessId: business.id }) },
+  );
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(typeof body.publishedWebsite.publishedAt, "string");
+  assert.equal(body.publishedWebsite.publishedAt, published.publishedAt);
+  assert.equal(
+    body.publishedWebsite.publishedAt,
+    new Date(body.publishedWebsite.publishedAt).toISOString(),
   );
 });
 

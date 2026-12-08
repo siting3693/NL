@@ -60,6 +60,12 @@ async function AuthenticatedEditBusiness({ params }: EditPageProps) {
         >
           Your businesses
         </Link>
+        <Link
+          href={`/account/businesses/${businessId}/website`}
+          className="mb-5 ml-2 inline-flex min-h-9 items-center rounded-xl border border-primary px-3 text-sm font-semibold text-foreground hover:bg-primary/10"
+        >
+          Edit website
+        </Link>
         <h1 className="mb-2 font-heading text-page-heading font-bold text-dark">
           Manage {business.businessName}
         </h1>
