@@ -8,6 +8,7 @@ import {
   synchronizeWebsiteProfile,
 } from "../src/lib/website/editor-state";
 import { WebsiteTemplate } from "../src/components/website/website-template";
+import { createWebsiteHistoryRefreshHandlers } from "../src/lib/website/history-navigation";
 import type {
   WebsiteConfiguration,
   WebsiteEditorData,
@@ -256,4 +257,55 @@ test("contact section also respects the section toggle", () => {
 
   assert.doesNotMatch(markup, />Contact</);
   assert.doesNotMatch(markup, /contact@example\.com/);
+});
+
+test("history navigation refreshes only when returning to the website editor", () => {
+  let pathname = "/account/businesses/business-id/edit";
+  let refreshCount = 0;
+  const scheduled: Array<() => void> = [];
+  const handlers = createWebsiteHistoryRefreshHandlers(
+    () => pathname,
+    () => {
+      refreshCount += 1;
+    },
+    (callback) => scheduled.push(callback),
+  );
+
+  handlers.onPopState();
+  assert.equal(scheduled.length, 0);
+
+  pathname = "/account/businesses/business-id/website";
+  handlers.onPopState();
+  assert.equal(scheduled.length, 1);
+  scheduled.shift()?.();
+  assert.equal(refreshCount, 1);
+
+  pathname = "/account/businesses";
+  handlers.onPageShow({ persisted: true });
+  assert.equal(scheduled.length, 0);
+
+  pathname = "/account/businesses/business-id/website";
+  handlers.onPageShow({ persisted: false });
+  assert.equal(scheduled.length, 0);
+  handlers.onPageShow({ persisted: true });
+  scheduled.shift()?.();
+  assert.equal(refreshCount, 2);
+});
+
+test("duplicate back-forward events schedule a single editor refresh", () => {
+  const scheduled: Array<() => void> = [];
+  let refreshCount = 0;
+  const handlers = createWebsiteHistoryRefreshHandlers(
+    () => "/account/businesses/business-id/website",
+    () => {
+      refreshCount += 1;
+    },
+    (callback) => scheduled.push(callback),
+  );
+
+  handlers.onPopState();
+  handlers.onPageShow({ persisted: true });
+  assert.equal(scheduled.length, 1);
+  scheduled.shift()?.();
+  assert.equal(refreshCount, 1);
 });

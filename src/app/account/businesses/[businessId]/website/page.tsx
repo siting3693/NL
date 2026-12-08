@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -56,6 +57,8 @@ async function AuthenticatedWebsitePage({ params }: WebsitePageProps) {
     throw error;
   }
 
+  const editorInstanceKey = randomUUID();
+
   return (
     <main className="min-h-screen bg-background py-8 sm:py-10">
       <Container className="max-w-7xl">
@@ -70,7 +73,11 @@ async function AuthenticatedWebsitePage({ params }: WebsitePageProps) {
             Editing {data.currentBusinessProfile.businessName}
           </p>
         </div>
-        <WebsiteEditor businessId={businessId} data={data} />
+        <WebsiteEditor
+          key={editorInstanceKey}
+          businessId={businessId}
+          data={data}
+        />
       </Container>
     </main>
   );
