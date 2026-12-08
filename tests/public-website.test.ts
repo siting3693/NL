@@ -156,3 +156,91 @@ test("public not-found error is distinguishable from storage failures", () => {
   const error = new PublicWebsiteNotFound();
   assert.equal(error.name, "PublicWebsiteNotFound");
 });
+
+test("short or ambiguous hidden contacts preserve legitimate words and suppress standalone tokens", () => {
+  for (const shortValue of ["St", "1", "Main"]) {
+    const preserved = publishedWebsite();
+    preserved.publicProfile.address = shortValue;
+    preserved.publicProfile.contactPhone = "1";
+    preserved.publicProfile.businessName = "Mainland 1st Street Repairs";
+    preserved.content.headline = "Fast 1st-class Mainland service";
+    preserved.content.introduction = "Trusted repairs on Mainline Street.";
+
+    const dto = createPublicWebsiteDTO("harbor-repair", preserved);
+    assert.equal(dto.configuration.publicProfile.address, "");
+    assert.equal(dto.configuration.publicProfile.contactPhone, null);
+    assert.equal(
+      dto.configuration.publicProfile.businessName,
+      "Mainland 1st Street Repairs",
+    );
+    assert.equal(
+      dto.configuration.content.headline,
+      "Fast 1st-class Mainland service",
+    );
+    assert.equal(
+      dto.configuration.content.introduction,
+      "Trusted repairs on Mainline Street.",
+    );
+
+    const standalone = publishedWebsite();
+    standalone.publicProfile.address = shortValue;
+    standalone.content.introduction = `Visit us at ${shortValue} today.`;
+    const suppressedDto = createPublicWebsiteDTO("harbor-repair", standalone);
+    assert.equal(suppressedDto.configuration.content.introduction, "");
+
+    const metadata = createPublicWebsiteMetadata(
+      suppressedDto,
+      validateAppBaseUrl("https://bizflow.example.test", true),
+    );
+    assert.equal(metadata.description, "Published profile description.");
+    const html = renderToStaticMarkup(
+      createElement(WebsiteTemplate, {
+        configuration: suppressedDto.configuration,
+      }),
+    );
+    assert.equal(html.includes(`Visit us at ${shortValue} today.`), false);
+  }
+});
+
+test("templates include main landmark, fullHeight option, and responsive section grid", () => {
+  for (const templateId of [
+    "local-service-v1",
+    "modern-professional-v1",
+    "classic-trade-v1",
+  ] as const) {
+    const singleSection = publishedWebsite();
+    singleSection.templateId = templateId;
+    singleSection.publicProfile.visibility.showEmail = true;
+    singleSection.content.sections = { about: false, contact: true };
+
+    const singleHtml = renderToStaticMarkup(
+      createElement(WebsiteTemplate, {
+        configuration: singleSection,
+        fullHeight: true,
+      }),
+    );
+    assert.equal(singleHtml.includes("<main"), true);
+    assert.equal(singleHtml.includes("min-h-screen"), true);
+    assert.equal(singleHtml.includes("md:grid-cols-2"), false);
+
+    const bothSections = publishedWebsite();
+    bothSections.templateId = templateId;
+    bothSections.publicProfile.visibility.showEmail = true;
+    bothSections.content.sections = { about: true, contact: true };
+    const bothHtml = renderToStaticMarkup(
+      createElement(WebsiteTemplate, { configuration: bothSections }),
+    );
+    assert.equal(bothHtml.includes("min-h-[32rem]"), true);
+    assert.equal(bothHtml.includes("md:grid-cols-2"), true);
+
+    const noSections = publishedWebsite();
+    noSections.templateId = templateId;
+    noSections.content.sections = { about: false, contact: false };
+    const noneHtml = renderToStaticMarkup(
+      createElement(WebsiteTemplate, { configuration: noSections }),
+    );
+    assert.equal(noneHtml.includes("md:grid-cols-2"), false);
+    assert.equal(noneHtml.includes("id=\"contact\""), false);
+    assert.equal(noneHtml.includes("website-about-heading"), false);
+  }
+});

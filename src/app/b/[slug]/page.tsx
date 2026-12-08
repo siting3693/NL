@@ -64,9 +64,5 @@ async function PublishedWebsitePage({ params }: PublicWebsitePageProps) {
     throw error;
   }
 
-  return (
-    <div className="min-h-screen bg-background">
-      <WebsiteTemplate configuration={website.configuration} />
-    </div>
-  );
+  return <WebsiteTemplate configuration={website.configuration} fullHeight />;
 }

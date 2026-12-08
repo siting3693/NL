@@ -118,19 +118,55 @@ function AboutSection({
   );
 }
 
+function TemplateSections({
+  configuration,
+  wrapperClassName,
+  gapClassName,
+  sectionClassName,
+}: {
+  configuration: WebsiteConfiguration;
+  wrapperClassName?: string;
+  gapClassName: string;
+  sectionClassName: string;
+}) {
+  const showAbout = configuration.content.sections.about;
+  const showContact =
+    configuration.content.sections.contact &&
+    getVisibleContacts(configuration).length > 0;
+
+  if (!showAbout && !showContact) return null;
+
+  const gridColumnsClass = showAbout && showContact ? "md:grid-cols-2" : "";
+
+  return (
+    <div
+      className={`grid ${gapClassName} ${gridColumnsClass} ${wrapperClassName ?? ""}`.trim()}
+    >
+      <AboutSection configuration={configuration} className={sectionClassName} />
+      <ContactSection
+        configuration={configuration}
+        className={sectionClassName}
+      />
+    </div>
+  );
+}
+
 function PageFrame({
   configuration,
+  fullHeight = false,
   children,
 }: {
   configuration: WebsiteConfiguration;
+  fullHeight?: boolean;
   children: ReactNode;
 }) {
   const theme = themeClasses[configuration.content.themePresetId];
+  const heightClass = fullHeight ? "min-h-screen" : "min-h-[32rem]";
   return (
     <article
       data-template={configuration.templateId}
       data-theme={configuration.content.themePresetId}
-      className={`min-h-[32rem] text-foreground ${theme.page}`}
+      className={`${heightClass} text-foreground ${theme.page}`}
     >
       {children}
     </article>
@@ -139,12 +175,14 @@ function PageFrame({
 
 function LocalServiceTemplate({
   configuration,
+  fullHeight,
 }: {
   configuration: WebsiteConfiguration;
+  fullHeight?: boolean;
 }) {
   const theme = themeClasses[configuration.content.themePresetId];
   return (
-    <PageFrame configuration={configuration}>
+    <PageFrame configuration={configuration} fullHeight={fullHeight}>
       <header className="border-b border-border px-6 py-5 sm:px-10">
         <p className="font-heading text-lg font-bold text-foreground">
           {configuration.publicProfile.businessName}
@@ -153,7 +191,7 @@ function LocalServiceTemplate({
           {configuration.publicProfile.category}
         </p>
       </header>
-      <div className="mx-auto max-w-5xl space-y-8 px-6 py-10 sm:px-10 sm:py-14">
+      <main className="mx-auto max-w-5xl space-y-8 px-6 py-10 sm:px-10 sm:py-14">
         <section className={`rounded-3xl border border-border p-7 sm:p-10 ${theme.panel}`}>
           <span className="inline-flex rounded-full bg-primary/20 px-3 py-1 text-xs font-bold uppercase tracking-wide text-foreground">
             Local service
@@ -165,29 +203,26 @@ function LocalServiceTemplate({
             {configuration.content.introduction}
           </p>
         </section>
-        <div className="grid gap-8 md:grid-cols-2">
-          <AboutSection
-            configuration={configuration}
-            className="rounded-2xl border border-border p-6"
-          />
-          <ContactSection
-            configuration={configuration}
-            className="rounded-2xl border border-border p-6"
-          />
-        </div>
-      </div>
+        <TemplateSections
+          configuration={configuration}
+          gapClassName="gap-8"
+          sectionClassName="rounded-2xl border border-border p-6"
+        />
+      </main>
     </PageFrame>
   );
 }
 
 function ModernProfessionalTemplate({
   configuration,
+  fullHeight,
 }: {
   configuration: WebsiteConfiguration;
+  fullHeight?: boolean;
 }) {
   const theme = themeClasses[configuration.content.themePresetId];
   return (
-    <PageFrame configuration={configuration}>
+    <PageFrame configuration={configuration} fullHeight={fullHeight}>
       <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6 sm:px-10">
         <p className="font-heading text-lg font-bold text-foreground">
           {configuration.publicProfile.businessName}
@@ -206,16 +241,12 @@ function ModernProfessionalTemplate({
             {configuration.content.introduction}
           </p>
         </section>
-        <div className="mt-8 grid gap-6 md:grid-cols-2">
-          <AboutSection
-            configuration={configuration}
-            className="rounded-2xl border border-border p-6 sm:p-8"
-          />
-          <ContactSection
-            configuration={configuration}
-            className="rounded-2xl border border-border p-6 sm:p-8"
-          />
-        </div>
+        <TemplateSections
+          configuration={configuration}
+          wrapperClassName="mt-8"
+          gapClassName="gap-6"
+          sectionClassName="rounded-2xl border border-border p-6 sm:p-8"
+        />
       </main>
     </PageFrame>
   );
@@ -223,12 +254,14 @@ function ModernProfessionalTemplate({
 
 function ClassicTradeTemplate({
   configuration,
+  fullHeight,
 }: {
   configuration: WebsiteConfiguration;
+  fullHeight?: boolean;
 }) {
   const theme = themeClasses[configuration.content.themePresetId];
   return (
-    <PageFrame configuration={configuration}>
+    <PageFrame configuration={configuration} fullHeight={fullHeight}>
       <div aria-hidden="true" className="h-2 bg-primary" />
       <header className="border-b border-border px-6 py-5 sm:px-10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
@@ -249,16 +282,11 @@ function ClassicTradeTemplate({
             {configuration.content.introduction}
           </p>
         </section>
-        <div className="grid gap-6 md:grid-cols-2">
-          <AboutSection
-            configuration={configuration}
-            className="border-t-2 border-border pt-5"
-          />
-          <ContactSection
-            configuration={configuration}
-            className="border-t-2 border-border pt-5"
-          />
-        </div>
+        <TemplateSections
+          configuration={configuration}
+          gapClassName="gap-6"
+          sectionClassName="border-t-2 border-border pt-5"
+        />
       </main>
     </PageFrame>
   );
@@ -266,7 +294,10 @@ function ClassicTradeTemplate({
 
 export const WEBSITE_TEMPLATE_REGISTRY: Record<
   WebsiteTemplateId,
-  (props: { configuration: WebsiteConfiguration }) => ReactNode
+  (props: {
+    configuration: WebsiteConfiguration;
+    fullHeight?: boolean;
+  }) => ReactNode
 > = {
   "local-service-v1": LocalServiceTemplate,
   "modern-professional-v1": ModernProfessionalTemplate,
@@ -275,9 +306,11 @@ export const WEBSITE_TEMPLATE_REGISTRY: Record<
 
 export function WebsiteTemplate({
   configuration,
+  fullHeight = false,
 }: {
   configuration: WebsiteConfiguration;
+  fullHeight?: boolean;
 }) {
   const Template = WEBSITE_TEMPLATE_REGISTRY[configuration.templateId];
-  return <Template configuration={configuration} />;
+  return <Template configuration={configuration} fullHeight={fullHeight} />;
 }

@@ -145,17 +145,59 @@ function toPublishedWebsiteResponse(
   };
 }
 
-function removeHiddenContactValues(
+type HiddenContactEntry = {
+  kind: "email" | "phone" | "address";
+  value: string;
+};
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isDistinctiveHiddenContact(entry: HiddenContactEntry): boolean {
+  const trimmed = entry.value.trim();
+  if (!trimmed) return false;
+  if (entry.kind === "email") return true;
+  if (entry.kind === "phone") {
+    const digitCount = trimmed.match(/\d/g)?.length ?? 0;
+    return trimmed.length >= 5 && digitCount >= 4;
+  }
+  return (trimmed.length >= 6 && /\s/.test(trimmed)) || trimmed.length >= 10;
+}
+
+function buildStandaloneTokenRegex(value: string): RegExp {
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}])${escapeRegExp(value)}(?![\\p{L}\\p{N}])`,
+    "iu",
+  );
+}
+
+function sanitizeFreeTextWithHiddenContacts(
   value: string,
-  hiddenValues: string[],
+  hiddenEntries: HiddenContactEntry[],
 ): string {
-  return hiddenValues
-    .filter((hiddenValue) => hiddenValue.length > 0)
-    .sort((left, right) => right.length - left.length)
-    .reduce((sanitized, hiddenValue) => {
-      const escapedValue = hiddenValue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return sanitized.replace(new RegExp(escapedValue, "giu"), "");
-    }, value);
+  const activeEntries = hiddenEntries
+    .map((entry) => ({ kind: entry.kind, value: entry.value.trim() }))
+    .filter((entry) => entry.value.length > 0)
+    .sort((left, right) => right.value.length - left.value.length);
+
+  let sanitized = value;
+  for (const entry of activeEntries) {
+    if (isDistinctiveHiddenContact(entry)) {
+      const pattern =
+        entry.kind === "email"
+          ? new RegExp(escapeRegExp(entry.value), "giu")
+          : new RegExp(
+              `(?<![\\p{L}\\p{N}])${escapeRegExp(entry.value)}(?![\\p{L}\\p{N}])`,
+              "giu",
+            );
+      sanitized = sanitized.replace(pattern, "");
+    } else if (buildStandaloneTokenRegex(entry.value).test(sanitized)) {
+      return "";
+    }
+  }
+
+  return sanitized;
 }
 
 export function createPublicWebsiteDTO(
@@ -163,15 +205,19 @@ export function createPublicWebsiteDTO(
   website: PublishedWebsite,
 ): PublicWebsiteDTO {
   const { publicProfile } = website;
-  const hiddenContactValues = [
-    !publicProfile.visibility.showEmail ? publicProfile.contactEmail : "",
-    !publicProfile.visibility.showPhone
-      ? (publicProfile.contactPhone ?? "")
-      : "",
-    !publicProfile.visibility.showAddress ? publicProfile.address : "",
+  const hiddenContacts: HiddenContactEntry[] = [
+    ...(!publicProfile.visibility.showEmail
+      ? [{ kind: "email" as const, value: publicProfile.contactEmail }]
+      : []),
+    ...(!publicProfile.visibility.showPhone && publicProfile.contactPhone
+      ? [{ kind: "phone" as const, value: publicProfile.contactPhone }]
+      : []),
+    ...(!publicProfile.visibility.showAddress
+      ? [{ kind: "address" as const, value: publicProfile.address }]
+      : []),
   ];
   const sanitize = (value: string) =>
-    removeHiddenContactValues(value, hiddenContactValues);
+    sanitizeFreeTextWithHiddenContacts(value, hiddenContacts);
   const contactEmail = publicProfile.visibility.showEmail
     ? sanitize(publicProfile.contactEmail)
     : "";
