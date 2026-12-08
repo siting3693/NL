@@ -8,6 +8,7 @@ import type { BusinessProfile } from "@/lib/business/types";
 import type {
   PublishedWebsite,
   PublishedWebsiteResponse,
+  PublicWebsiteDTO,
   WebsiteEditorData,
 } from "./types";
 import {
@@ -27,16 +28,39 @@ export class WebsiteError extends Error {
   }
 }
 
+export class PublicWebsiteNotFound extends Error {
+  constructor() {
+    super("Public website not found.");
+    this.name = "PublicWebsiteNotFound";
+  }
+}
+
+class InvalidPublishedWebsiteError extends Error {
+  constructor() {
+    super("Stored published website is invalid.");
+    this.name = "InvalidPublishedWebsiteError";
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function assertBusinessId(businessId: string): void {
-  if (
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-      businessId,
+function isBusinessId(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      value,
     )
-  ) {
+  );
+}
+
+function isPublicSlug(value: string): boolean {
+  return value.length <= 63 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+}
+
+function assertBusinessId(businessId: string): void {
+  if (!isBusinessId(businessId)) {
     throw new WebsiteError("business_not_found");
   }
 }
@@ -77,13 +101,13 @@ function readPublishedWebsite(data: DocumentData): PublishedWebsite | null {
   const websiteValue = data.website;
   if (websiteValue === undefined || websiteValue === null) return null;
   if (!isRecord(websiteValue)) {
-    throw new Error("Stored website data is invalid.");
+    throw new InvalidPublishedWebsiteError();
   }
 
   const publishedValue = websiteValue.published;
   if (publishedValue === undefined || publishedValue === null) return null;
   if (!isRecord(publishedValue)) {
-    throw new Error("Stored published website is invalid.");
+    throw new InvalidPublishedWebsiteError();
   }
 
   const parsedConfiguration = websiteConfigurationSchema.safeParse({
@@ -100,7 +124,7 @@ function readPublishedWebsite(data: DocumentData): PublishedWebsite | null {
     !(publishedValue.publishedAt instanceof Timestamp) ||
     !parsedConfiguration.success
   ) {
-    throw new Error("Stored published website is invalid.");
+    throw new InvalidPublishedWebsiteError();
   }
 
   return {
@@ -121,9 +145,121 @@ function toPublishedWebsiteResponse(
   };
 }
 
+function removeHiddenContactValues(
+  value: string,
+  hiddenValues: string[],
+): string {
+  return hiddenValues
+    .filter((hiddenValue) => hiddenValue.length > 0)
+    .sort((left, right) => right.length - left.length)
+    .reduce((sanitized, hiddenValue) => {
+      const escapedValue = hiddenValue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return sanitized.replace(new RegExp(escapedValue, "giu"), "");
+    }, value);
+}
+
+export function createPublicWebsiteDTO(
+  slug: string,
+  website: PublishedWebsite,
+): PublicWebsiteDTO {
+  const { publicProfile } = website;
+  const hiddenContactValues = [
+    !publicProfile.visibility.showEmail ? publicProfile.contactEmail : "",
+    !publicProfile.visibility.showPhone
+      ? (publicProfile.contactPhone ?? "")
+      : "",
+    !publicProfile.visibility.showAddress ? publicProfile.address : "",
+  ];
+  const sanitize = (value: string) =>
+    removeHiddenContactValues(value, hiddenContactValues);
+  const contactEmail = publicProfile.visibility.showEmail
+    ? sanitize(publicProfile.contactEmail)
+    : "";
+  const contactPhone = publicProfile.visibility.showPhone
+    ? sanitize(publicProfile.contactPhone ?? "")
+    : "";
+  const address = publicProfile.visibility.showAddress
+    ? sanitize(publicProfile.address)
+    : "";
+  const showEmail = contactEmail.trim().length > 0;
+  const showPhone = contactPhone.trim().length > 0;
+  const showAddress = address.trim().length > 0;
+
+  return {
+    slug,
+    configuration: {
+      templateId: website.templateId,
+      publicProfile: {
+        businessName: sanitize(publicProfile.businessName),
+        description: sanitize(publicProfile.description),
+        category: sanitize(publicProfile.category),
+        contactEmail: showEmail ? contactEmail : "",
+        contactPhone: showPhone ? contactPhone : null,
+        address: showAddress ? address : "",
+        visibility: { showEmail, showPhone, showAddress },
+      },
+      content: {
+        ...website.content,
+        headline: sanitize(website.content.headline),
+        introduction: sanitize(website.content.introduction),
+      },
+    },
+  };
+}
+
 function getBusinessStatusError(status: unknown): Error {
   if (status === "deleted") return new WebsiteError("business_deleted");
   return new Error("Business status is invalid.");
+}
+
+export async function getPublishedWebsiteForSlug(
+  db: Firestore,
+  slug: string,
+): Promise<PublicWebsiteDTO> {
+  if (!isPublicSlug(slug)) throw new PublicWebsiteNotFound();
+
+  const slugSnapshot = await db.collection("businessSlugs").doc(slug).get();
+  if (!slugSnapshot.exists) throw new PublicWebsiteNotFound();
+
+  const slugData = slugSnapshot.data();
+  if (
+    !slugData ||
+    slugData.slug !== slug ||
+    !isBusinessId(slugData.businessId) ||
+    typeof slugData.ownerUid !== "string" ||
+    slugData.ownerUid.length === 0
+  ) {
+    throw new PublicWebsiteNotFound();
+  }
+
+  const businessSnapshot = await db
+    .collection("businesses")
+    .doc(slugData.businessId)
+    .get();
+  if (!businessSnapshot.exists) throw new PublicWebsiteNotFound();
+
+  const businessData = businessSnapshot.data();
+  if (
+    !businessData ||
+    businessData.slug !== slug ||
+    businessData.ownerUid !== slugData.ownerUid ||
+    businessData.status !== "active"
+  ) {
+    throw new PublicWebsiteNotFound();
+  }
+
+  let publishedWebsite: PublishedWebsite | null;
+  try {
+    publishedWebsite = readPublishedWebsite(businessData);
+  } catch (error) {
+    if (error instanceof InvalidPublishedWebsiteError) {
+      throw new PublicWebsiteNotFound();
+    }
+    throw error;
+  }
+  if (!publishedWebsite) throw new PublicWebsiteNotFound();
+
+  return createPublicWebsiteDTO(slug, publishedWebsite);
 }
 
 export async function getWebsiteForOwner(

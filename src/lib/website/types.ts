@@ -50,6 +50,11 @@ export interface WebsiteConfiguration {
   content: WebsiteContent;
 }
 
+export interface PublicWebsiteDTO {
+  slug: string;
+  configuration: WebsiteConfiguration;
+}
+
 export interface PublishedWebsite extends WebsiteConfiguration {
   schemaVersion: 1;
   version: number;
