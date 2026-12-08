@@ -333,3 +333,70 @@ test("short hidden phone values preserve unrelated text, suppress standalone tok
   assert.equal(html.includes("(555) 010-1234"), true);
   assert.equal(html.includes("555-010-1234"), true);
 });
+
+test("international hidden phone numbers redact equivalent formats conservatively", () => {
+  const usVariants = [
+    "+1 555-010-1234",
+    "1-555-010-1234",
+    "+15550101234",
+    "1.555.010.1234",
+  ];
+  for (const variant of usVariants) {
+    const config = publishedWebsite();
+    config.publicProfile.contactPhone = "+1 (555) 010-1234";
+    config.content.headline = `Since 2026 call ${variant}`;
+    config.content.introduction = `Order 155501012349 and ID15550101234; call ${variant}.`;
+
+    const dto = createPublicWebsiteDTO("harbor-repair", config);
+    assert.equal(dto.configuration.publicProfile.contactPhone, null);
+    assert.equal(dto.configuration.content.headline.includes(variant), false);
+    assert.equal(dto.configuration.content.headline.includes("2026"), true);
+    assert.equal(
+      dto.configuration.content.introduction.includes(`call ${variant}`),
+      false,
+    );
+    assert.equal(
+      dto.configuration.content.introduction.includes("155501012349"),
+      true,
+    );
+    assert.equal(
+      dto.configuration.content.introduction.includes("ID15550101234"),
+      true,
+    );
+  }
+
+  const ukVariants = [
+    "+44-20-7946-0958",
+    "+442079460958",
+    "44 20 7946 0958",
+    "+44 (20) 7946-0958",
+  ];
+  for (const variant of ukVariants) {
+    const config = publishedWebsite();
+    config.publicProfile.contactPhone = "+44 20 7946 0958";
+    config.content.introduction = `Ref 4420794609580; reach us at ${variant}.`;
+
+    const dto = createPublicWebsiteDTO("harbor-repair", config);
+    assert.equal(dto.configuration.publicProfile.contactPhone, null);
+    assert.equal(
+      dto.configuration.content.introduction.includes(`at ${variant}`),
+      false,
+    );
+    assert.equal(
+      dto.configuration.content.introduction.includes("4420794609580"),
+      true,
+    );
+  }
+
+  // Conservative limitation: without country-code parsing, a stored international
+  // number does not strip arbitrary leading digits to match a shorter national format.
+  const nationalOnly = publishedWebsite();
+  nationalOnly.publicProfile.contactPhone = "+1 (555) 010-1234";
+  nationalOnly.content.introduction = "Local desk 555-010-1234.";
+  const nationalDto = createPublicWebsiteDTO("harbor-repair", nationalOnly);
+  assert.equal(nationalDto.configuration.publicProfile.contactPhone, null);
+  assert.equal(
+    nationalDto.configuration.content.introduction,
+    "Local desk 555-010-1234.",
+  );
+});
