@@ -159,10 +159,31 @@ function isDistinctiveHiddenContact(entry: HiddenContactEntry): boolean {
   if (!trimmed) return false;
   if (entry.kind === "email") return true;
   if (entry.kind === "phone") {
-    const digitCount = trimmed.match(/\d/g)?.length ?? 0;
-    return trimmed.length >= 5 && digitCount >= 4;
+    const digits = trimmed.replace(/\D/g, "");
+    return digits.length >= 7;
   }
   return (trimmed.length >= 6 && /\s/.test(trimmed)) || trimmed.length >= 10;
+}
+
+function buildDistinctiveContactRegex(entry: HiddenContactEntry): RegExp {
+  if (entry.kind === "email") {
+    return new RegExp(escapeRegExp(entry.value), "giu");
+  }
+  if (entry.kind === "phone") {
+    const digits = entry.value.replace(/\D/g, "");
+    const digitSequencePattern = digits
+      .split("")
+      .map((digit) => escapeRegExp(digit))
+      .join("[\\s().-]{0,2}");
+    return new RegExp(
+      `(?<![\\p{L}\\p{N}])\\+?[\\s(]{0,2}${digitSequencePattern}(?![\\p{L}\\p{N}])`,
+      "giu",
+    );
+  }
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}])${escapeRegExp(entry.value)}(?![\\p{L}\\p{N}])`,
+    "giu",
+  );
 }
 
 function buildStandaloneTokenRegex(value: string): RegExp {
@@ -184,14 +205,7 @@ function sanitizeFreeTextWithHiddenContacts(
   let sanitized = value;
   for (const entry of activeEntries) {
     if (isDistinctiveHiddenContact(entry)) {
-      const pattern =
-        entry.kind === "email"
-          ? new RegExp(escapeRegExp(entry.value), "giu")
-          : new RegExp(
-              `(?<![\\p{L}\\p{N}])${escapeRegExp(entry.value)}(?![\\p{L}\\p{N}])`,
-              "giu",
-            );
-      sanitized = sanitized.replace(pattern, "");
+      sanitized = sanitized.replace(buildDistinctiveContactRegex(entry), "");
     } else if (buildStandaloneTokenRegex(entry.value).test(sanitized)) {
       return "";
     }

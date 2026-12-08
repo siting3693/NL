@@ -244,3 +244,92 @@ test("templates include main landmark, fullHeight option, and responsive section
     assert.equal(noneHtml.includes("website-about-heading"), false);
   }
 });
+
+test("hidden phone numbers redact equivalent formats while preserving unrelated numbers", () => {
+  const variants = [
+    "555-010-1234",
+    "555.010.1234",
+    "555 010 1234",
+    "5550101234",
+    "(555) 010-1234",
+  ];
+
+  for (const variant of variants) {
+    const config = publishedWebsite();
+    config.publicProfile.contactPhone = "(555) 010-1234";
+    config.content.headline = `Since 2026 call ${variant}`;
+    config.content.introduction = `Serving 90210 and order 55501012349; reach us at ${variant}.`;
+    config.publicProfile.description = `Code ID5550101234, desk ${variant}.`;
+
+    const dto = createPublicWebsiteDTO("harbor-repair", config);
+    assert.equal(dto.configuration.publicProfile.contactPhone, null);
+    assert.equal(dto.configuration.content.headline.includes(variant), false);
+    assert.equal(dto.configuration.content.headline.includes("2026"), true);
+    assert.equal(
+      dto.configuration.content.introduction.includes(`reach us at ${variant}`),
+      false,
+    );
+    assert.equal(dto.configuration.content.introduction.includes("90210"), true);
+    assert.equal(
+      dto.configuration.content.introduction.includes("55501012349"),
+      true,
+    );
+    assert.equal(
+      dto.configuration.publicProfile.description.includes("ID5550101234"),
+      true,
+    );
+    assert.equal(
+      dto.configuration.publicProfile.description.includes(`desk ${variant}`),
+      false,
+    );
+
+    const metadata = createPublicWebsiteMetadata(
+      dto,
+      validateAppBaseUrl("https://bizflow.example.test", true),
+    );
+    const serializedMetadata = JSON.stringify(metadata);
+    assert.equal(serializedMetadata.includes(`reach us at ${variant}`), false);
+    assert.equal(serializedMetadata.includes("2026"), true);
+
+    const html = renderToStaticMarkup(
+      createElement(WebsiteTemplate, { configuration: dto.configuration }),
+    );
+    assert.equal(html.includes(`reach us at ${variant}`), false);
+    assert.equal(html.includes("55501012349"), true);
+  }
+});
+
+test("short hidden phone values preserve unrelated text, suppress standalone tokens, and respect visibility", () => {
+  for (const shortPhone of ["1", "911", "1234"]) {
+    const preserved = publishedWebsite();
+    preserved.publicProfile.contactPhone = shortPhone;
+    preserved.content.headline = "1st choice since 2026";
+    preserved.content.introduction = "Reference 12345 and 9110 support.";
+    const preservedDto = createPublicWebsiteDTO("harbor-repair", preserved);
+    assert.equal(preservedDto.configuration.publicProfile.contactPhone, null);
+    assert.equal(preservedDto.configuration.content.headline, "1st choice since 2026");
+    assert.equal(
+      preservedDto.configuration.content.introduction,
+      "Reference 12345 and 9110 support.",
+    );
+
+    const standalone = publishedWebsite();
+    standalone.publicProfile.contactPhone = shortPhone;
+    standalone.content.introduction = `Dial ${shortPhone} for urgent help.`;
+    const suppressedDto = createPublicWebsiteDTO("harbor-repair", standalone);
+    assert.equal(suppressedDto.configuration.content.introduction, "");
+  }
+
+  const visible = publishedWebsite();
+  visible.publicProfile.contactPhone = "(555) 010-1234";
+  visible.publicProfile.visibility.showPhone = true;
+  visible.content.introduction = "Call 555-010-1234 anytime.";
+  const visibleDto = createPublicWebsiteDTO("harbor-repair", visible);
+  assert.equal(visibleDto.configuration.publicProfile.contactPhone, "(555) 010-1234");
+  assert.equal(visibleDto.configuration.content.introduction, "Call 555-010-1234 anytime.");
+  const html = renderToStaticMarkup(
+    createElement(WebsiteTemplate, { configuration: visibleDto.configuration }),
+  );
+  assert.equal(html.includes("(555) 010-1234"), true);
+  assert.equal(html.includes("555-010-1234"), true);
+});
